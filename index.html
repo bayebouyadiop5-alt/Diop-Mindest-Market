@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diop Mindest Market</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+body{font-family:Arial;background:#111;color:#fff;margin:0}header{background:#000;padding:15px;text-align:center;border-bottom:2px solid gold}
+h1{color:gold;margin:0;font-size:24px}button{background:gold;border:0;padding:10px 14px;border-radius:20px;font-weight:bold;margin:4px}
+input,select,textarea{width:92%;padding:11px;margin:5px;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}.card{background:#1d1d1d;border-radius:15px;padding:10px}
+.card img{width:100%;height:140px;object-fit:cover;border-radius:10px}.price{color:gold;font-weight:bold;font-size:18px}
+.old{text-decoration:line-through;color:#aaa}.badge{background:gold;color:#000;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold}
+.box{background:#1d1d1d;margin:10px;padding:15px;border-radius:15px}.hidden{display:none}a{color:gold}
+</style></head><body>
+<header><h1>👑 DIOP MINDEST MARKET</h1><p>Client gratuit • Basic 500F/20 produits/5% • Pro 1000F/illimité/3%</p>
+<button onclick="show('home')">🏠 Accueil</button><button onclick="show('auth')">👤 Compte</button>
+<button onclick="show('sell')">🏪 Vendre</button><button onclick="showFav()">❤️ Favoris</button></header>
+
+<div id="home"><input id="q" placeholder="🔍 Rechercher un produit..." oninput="render()">
+<select id="cat" onchange="render()"><option value="">Toutes catégories</option><option>Téléphones</option><option>Habits</option><option>Maillots / Flocage</option><option>Beauté</option><option>Formations</option><option>Autres</option></select>
+<select id="city" onchange="render()"><option value="">Toutes villes</option><option>Thiès</option><option>Dakar</option><option>Louga</option><option>Autre</option></select>
+<div class="grid" id="products">Chargement...</div></div>
+
+<div id="auth" class="box hidden"><h2>Compte</h2><p id="me">Non connecté</p>
+<input id="name" placeholder="Ton nom"><input id="email" placeholder="E-mail">
+<input id="pass" type="password" placeholder="Mot de passe">
+<input id="phone" placeholder="WhatsApp vendeur ex: 2217xxxxxxxx">
+<select id="role"><option value="client">🛒 Client gratuit</option><option value="basic">🏪 Vendeur Basic 500F/mois - 20 produits - taxe 5%</option><option value="pro">👑 Vendeur Pro 1000F/mois - illimité - taxe 3%</option></select>
+<input id="ref" placeholder="Code parrainage (si tu en as un)">
+<button onclick="register()">S'inscrire</button><button onclick="login()">Se connecter</button><button onclick="auth.signOut()">Déconnexion</button>
+<p id="pay"></p></div>
+
+<div id="sell" class="box hidden"><h2>Ajouter un produit</h2><p id="sellerInfo"></p>
+<input id="pname" placeholder="Nom du produit"><input id="pprice" type="number" placeholder="Prix en F">
+<input id="pold" type="number" placeholder="Ancien prix promo (optionnel)">
+<input id="pimg" placeholder="Lien de la photo du produit">
+<select id="pcat"><option>Téléphones</option><option>Habits</option><option>Maillots / Flocage</option><option>Beauté</option><option>Formations</option><option>Autres</option></select>
+<select id="pcity"><option>Thiès</option><option>Dakar</option><option>Louga</option><option>Autre</option></select>
+<textarea id="pdesc" placeholder="Description"></textarea>
+<button onclick="addProduct()">Publier le produit</button>
+<p>🔥 Boost 200F/24h en premier : paie par Wave puis envoie la capture sur WhatsApp.</p></div>
+
+<script>
+const ADMIN="221705290480";
+firebase.initializeApp({apiKey:"AIzaSyAo4LKvCp-qSG4eom_zeKE9OHqVsGV7Pj8",authDomain:"diop-mindest.firebaseapp.com",projectId:"diop-mindest",storageBucket:"diop-mindest.firebasestorage.app",messagingSenderId:"93122162608",appId:"1:93122162608:web:9e6d00a9ddfd8f481bf075"});
+const auth=firebase.auth(),db=firebase.firestore();let user=null,profile=null,all=[],favOnly=false;
+let favs=JSON.parse(localStorage.getItem("favs")||"[]");
+function show(id){["home","auth","sell"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!=id));if(id=="home")favOnly=false,render()}
+function showFav(){show("home");favOnly=true;render()}
+auth.onAuthStateChanged(async u=>{user=u;if(u){let d=await db.collection("users").doc(u.uid).get();profile=d.exists?d.data():null;
+me.textContent="Connecté: "+u.email+" | "+(profile?profile.role:"")+" | Mon code parrainage: "+u.uid.slice(0,6);
+sellerInfo.textContent=profile&&profile.role!="client"?(profile.active?"✅ Boutique activée":"⏳ Boutique en attente: paie ton abonnement Wave au 70 529 04 80 puis envoie la capture WhatsApp"):"Inscris-toi comme vendeur d'abord";
+}else{profile=null;me.textContent="Non connecté"}});
+async function register(){try{let r=await auth.createUserWithEmailAndPassword(email.value,pass.value);
+await db.collection("users").doc(r.user.uid).set({name:name.value,email:email.value,phone:phone.value,role:role.value,active:role.value=="client",ref:ref.value,created:Date.now()});
+pay.innerHTML=role.value=="client"?"✅ Compte client créé, gratuit !":"✅ Compte vendeur créé. Paie "+(role.value=="pro"?"1000F":"500F")+" par Wave au <b>70 529 04 80</b> puis <a href='https://wa.me/"+ADMIN+"?text=Bonjour, je viens de payer mon abonnement vendeur "+role.value+"'>envoie la capture sur WhatsApp</a>";
+location.reload()}catch(e){alert(e.message)}}
+async function login(){try{await auth.signInWithEmailAndPassword(email.value,pass.value);alert("Bienvenue !");show("home")}catch(e){alert(e.message)}}
+db.collection("products").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()});
+function render(){let list=all.filter(p=>(!favOnly||favs.includes(p.id))&&p.name.toLowerCase().includes(q.value.toLowerCase())&&(!cat.value||p.cat==cat.value)&&(!city.value||p.city==city.value));
+list.sort((a,b)=>((b.boostedUntil>Date.now())-(a.boostedUntil>Date.now()))||((b.plan=="pro")-(a.plan=="pro")));
+products.innerHTML=list.length?list.map(p=>`<div class="card"><img src="${p.img||'https://via.placeholder.com/300'}">
+${p.plan=="pro"?'<span class="badge">PRO 👑</span>':''} ${p.boostedUntil>Date.now()?'<span class="badge">🔥 BOOST</span>':''}
+<h3>${p.name}</h3><p>${p.city} • ${p.cat}<br>⭐ ${p.ratingCount?(p.ratingSum/p.ratingCount).toFixed(1):"Nouveau"} (${p.ratingCount||0} avis)</p>
+<p>${p.old?`<span class="old">${p.old}F</span> `:""}<span class="price">${p.price}F</span></p><p>${p.desc||""}</p>
+<button onclick="buy('${p.id}')">🛒 Acheter</button>
+<button onclick="window.open('https://wa.me/${p.phone}?text=Bonjour, je veux ${encodeURIComponent(p.name)}')">WhatsApp vendeur</button>
+<button onclick="toggleFav('${p.id}')">${favs.includes(p.id)?"❤️":"🤍"}</button>
+<button onclick="rate('${p.id}')">⭐ Noter</button></div>`).join(""):"Aucun produit pour le moment."}
+function toggleFav(id){favs=favs.includes(id)?favs.filter(x=>x!=id):[...favs,id];localStorage.setItem("favs",JSON.stringify(favs));render()}
+async function rate(id){let n=+prompt("Note le vendeur de 1 à 5 étoiles");if(n>=1&&n<=5){let p=all.find(x=>x.id==id);
+await db.collection("products").doc(id).update({ratingSum:(p.ratingSum||0)+n,ratingCount:(p.ratingCount||0)+1});alert("Merci !")}}
+function buy(id){let p=all.find(x=>x.id==id),tax=p.plan=="pro"?3:5,fee=Math.round(p.price*tax/100);
+alert("Paie "+p.price+"F par Wave au 70 529 04 80\nTaxe Diop Mindest "+tax+"% = "+fee+"F\nVendeur reçoit "+(p.price-fee)+"F");
+window.open("https://wa.me/"+ADMIN+"?text="+encodeURIComponent("Bonjour, je commande: "+p.name+" à "+p.price+"F"))}
+async function addProduct(){if(!user||!profile||profile.role=="client")return alert("Inscris-toi comme vendeur");
+if(!profile.active)return alert("Boutique pas encore activée. Paie l'abonnement et envoie la capture WhatsApp.");
+let mine=all.filter(p=>p.seller==user.uid).length;
+if(profile.role=="basic"&&mine>=20)return alert("Basic = 20 produits max. Passe Pro !");
+await db.collection("products").add({name:pname.value,price:+pprice.value,old:+pold.value||0,img:pimg.value,cat:pcat.value,city:pcity.value,desc:pdesc.value,seller:user.uid,phone:profile.phone,plan:profile.role,ratingSum:0,ratingCount:0,boostedUntil:0,created:Date.now()});
+alert("Produit publié ✅");show("home")}
+</script></body></html>
